@@ -2,6 +2,8 @@ import '@fontsource-variable/instrument-sans';
 import '@fontsource/instrument-serif';
 import '@fontsource/instrument-serif/400-italic.css';
 import type { Metadata, Viewport } from 'next';
+import { InlineScript } from '@/components/InlineScript';
+import { MotionProvider } from '@/components/MotionProvider';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -18,15 +20,15 @@ export const viewport: Viewport = {
 };
 
 // Light unless this device chose dark (lib/theme.ts); set before first paint.
-const themeScript = `try{if(localStorage.getItem('closet-theme')==='dark'){document.documentElement.dataset.theme='dark';document.querySelector('meta[name="theme-color"]').content='#111312'}}catch{}`;
+const themeScript = `try{if(localStorage.getItem('closet-theme')==='dark'){document.documentElement.dataset.theme='dark';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#111312')}}catch{}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
-      <body className="font-sans">{children}</body>
+      <body className="font-sans">
+        <InlineScript html={themeScript} />
+        <MotionProvider>{children}</MotionProvider>
+      </body>
     </html>
   );
 }

@@ -10,11 +10,11 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 - [x] 4. Build : composeur de tenues
 - [x] 5. Outfits + calendrier
 - [x] 6. Home : météo, suggestion du jour, wear log
-- [ ] 7. Finitions
+- [x] 7. Finitions : icônes, pages d'erreur, reduced motion, script de thème
 
 ## Points de retour
 
-- **Tags par étape validée** : `step-1-foundation` (`1545a54`), `step-2-profiles` (`52fc0e5`), `step-3-closet` (`ab1497a`), `step-4-build` (`fdca612`), `step-5-outfits`, `step-6-home`. `laravel-final` (`21af312`) garde l'ancienne app Laravel.
+- **Tags par étape validée** : `step-1-foundation` (`1545a54`), `step-2-profiles` (`52fc0e5`), `step-3-closet` (`ab1497a`), `step-4-build` (`fdca612`), `step-5-outfits`, `step-6-home`, `step-7-finishes`. `laravel-final` (`21af312`) garde l'ancienne app Laravel.
 - **Revenir à un fichier ou un écran** : `git checkout step-3-closet -- src/components/Closet.tsx` (copie la version du tag dans le dossier de travail, sans rien committer).
 - **Explorer une piste sans toucher à l'état courant** : `git switch -c wip/essai step-4-build`, ou un worktree (`git worktree add ../clozer-essai step-4-build`).
 - **Sauvegarde des données** : `node scripts/backup-data.mjs` écrit une copie datée dans `backups/AAAA-MM-JJ_HHMMSS/` (base via l'API de backup SQLite, donc cohérente même serveur allumé, + `images/`). À lancer avant chaque étape sensible.
@@ -44,6 +44,13 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 - **Étapes envisagées** : (1) formulaire morphologie dans le profil, (2) avatar neutre, (3) projection des cutouts sur l'avatar, (4) rendu 3D/IA dans le Build et le détail d'un vêtement.
 - **Détails** : à préciser plus tard avec l'utilisateur.
 
+## Finitions (étape 7)
+
+- **Icônes** : `src/app/icon.svg` et `src/app/apple-icon.png` (repris de `web/public`), servis et liés automatiquement par Next. Le manifest PWA reste à faire.
+- **Pages d'erreur** : `src/app/not-found.tsx` (lien vers les profils) et `src/app/error.tsx` (bouton « Try again »).
+- **Reduced motion** : `MotionProvider` applique `MotionConfig reducedMotion="user"` à toute l'app.
+- **Script de thème** : passé de `<script>` brut à `InlineScript` (`useServerInsertedHTML`), inséré dans le `<head>` avant le contenu. Plus d'avertissement React 19 et pas de flash clair/sombre.
+
 ## Mis de côté (à reprendre après l'étape 7)
 
 - **rembg (détourage)** : toujours à relancer quand on veut de vrais cutouts (voir la section « Background remover » plus haut). Tant qu'il est `down`, les vêtements restent en `failed` et affichent la photo d'origine. À reprendre : lancer le conteneur Docker, vérifier `"rembg":"up"`, puis « Try again » sur les pièces en échec.
@@ -51,7 +58,7 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 - **Spotify** : entièrement absent (routes, tokens, lecteur). Reprendre `server/src/spotify.ts`, `routes/spotify.ts`, `web/src/components/Music.tsx`, `lib/spotify.ts`.
 - **IA « Make it perfect »** : absent. Reprendre `server/src/ai.ts`, `enhance.ts`, boutons dans `ItemDetail`.
 - **Idle reset + wake lock** (tablette) : absents. Reprendre `lib/useIdleReset.ts`, `lib/wakeLock.ts`, `AppConfig`.
-- **PWA** : manifest, icônes, apple-touch-icon non portés.
+- **PWA** : manifest (`manifest.webmanifest`) toujours absent ; les icônes et l'apple-touch-icon sont en place depuis l'étape 7.
 - **Détection de la personne côté client** : la liste des profils est chargée côté client (bref écran vide au premier paint). Passer à un rendu serveur si gênant.
 - **`/api/config`** : pas encore exposé (idleTimeoutSeconds, ai).
 - **Build → météo et suggestion** : en place (sous-titre météo, suggestion du jour déterministe, « Back to today's pick », « Wear today », shuffle conscient de la température, plan du jour qui amorce Build). `rules.useWeather` reste à `false` comme dans la référence : la météo est affichée mais n'écarte pas encore les pièces.
