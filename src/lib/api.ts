@@ -110,5 +110,15 @@ export const stylesKey = '/styles';
 export const itemsKey = (person: PersonId) => `/items?person=${person}`;
 export const outfitsKey = (person: PersonId) => `/outfits?person=${person}`;
 export const wornKey = (person: PersonId) => `/wear?person=${person}`;
+
+export interface CalendarData {
+  today: string;
+  /** Days something was logged: the saved outfit when the pieces make one, and the pieces. */
+  worn: { date: string; outfitId: number | null; items: (Item & { slot: Category | null })[] }[];
+  plans: { date: string; outfitId: number }[];
+}
+
+export const calendarKey = (person: PersonId, from: string, to: string) =>
+  `/calendar?person=${person}&from=${from}&to=${to}`;
 export const suggestionKey = (person: PersonId) => `/suggestion?person=${person}`;
 export const peopleKey = '/people';

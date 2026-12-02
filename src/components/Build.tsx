@@ -1,12 +1,13 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { Bookmark, BookmarkCheck, ListFilter, Plus, Shuffle, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Bookmark, BookmarkCheck, Camera, ChevronRight, Images, ListFilter, Pencil, Plus, Shuffle, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   api,
   CATEGORIES,
+  img,
   itemsKey,
   LAYERED,
   MAX_LAYERS,
@@ -22,6 +23,8 @@ import { getBuild, setBuild, useBuild, type BuildState, type Picks } from '@/lib
 import { localToday } from '@/lib/dates';
 import { useRail } from '@/lib/device';
 import { spring } from '@/lib/motion';
+import { uploadOutfitPhoto } from '@/lib/outfits';
+import { useOverlayNav } from '@/lib/overlays';
 import { invalidate, useQuery } from '@/lib/query';
 import { Empty, PrimaryButton } from './Empty';
 import { ScreenHeader } from './ScreenHeader';
@@ -70,8 +73,10 @@ export function Build({ person }: { person: PersonId }) {
   const state = useBuild(person);
   const rowRefs = useRef<Record<string, RowHandle | null>>({});
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [photoFor, setPhotoFor] = useState<Outfit | null>(null);
   const [busy, setBusy] = useState<'save' | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const { open } = useOverlayNav();
   const { data: styleList } = useQuery<string[]>(stylesKey);
   const day = localToday();
 
@@ -157,6 +162,9 @@ export function Build({ person }: { person: PersonId }) {
   })();
   const combo = pieces.map((p) => p.id);
   const saved = outfits?.find((o) => sameSet(o.items.map((i) => i.id), combo));
+  const editing = state.editing && outfits?.find((o) => o.id === state.editing!.id);
+  const asSaved = (o: Outfit) => o.items.map((i) => `${i.id}:${i.slot}`).join();
+  const unchanged = !!editing && asSaved(editing) === pieces.map((p) => `${p.id}:${p.slot}`).join();
 
   const isDress = (id: number | null | undefined) =>
     !!id && !!cards.top.find((k) => k.item?.id === id)?.item?.dress;
@@ -274,7 +282,26 @@ export function Build({ person }: { person: PersonId }) {
     try {
       const outfit = await api.post<Outfit>('/outfits', { person, pieces });
       invalidate(outfitsKey(person));
-      setToast({ id: Date.now(), text: outfit.existing ? 'Already saved' : 'Outfit saved' });
+      setBuild(person, () => ({ editing: null }));
+      if (outfit.existing) setToast({ id: Date.now(), text: 'Already saved' });
+      else setPhotoFor(outfit);
+    } catch (e) {
+      setToast({ id: Date.now(), text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Editing: Save updates the saved outfit instead of making a new one. */
+  const saveChanges = async () => {
+    if (!state.editing) return;
+    setBusy('save');
+    try {
+      await api.put<Outfit>(`/outfits/${state.editing.id}`, { pieces });
+      invalidate(outfitsKey(person));
+      invalidate('/items/');
+      setBuild(person, () => ({ editing: null }));
+      setToast({ id: Date.now(), text: 'Outfit updated' });
     } catch (e) {
       setToast({ id: Date.now(), text: (e as Error).message });
     } finally {
@@ -329,14 +356,41 @@ export function Build({ person }: { person: PersonId }) {
         {/* Phones have no room for the name; the colour says a filter is on. */}
         {state.styleFilter && rail && <span className="max-w-24 truncate">{state.styleFilter}</span>}
       </button>
-      <ActionButton
-        onClick={save}
-        disabled={!combo.length || busy !== null}
-        label={saved ? 'Saved' : 'Save outfit'}
-        rail={rail}
-        icon={saved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
-        done={!!saved}
-      />
+      {state.editing ? (
+        <ActionButton
+          onClick={saveChanges}
+          disabled={!combo.length || busy !== null || unchanged}
+          label={unchanged ? 'No changes' : 'Save changes'}
+          rail={rail}
+          icon={<Pencil size={20} />}
+          done={unchanged}
+        />
+      ) : saved && !rail ? (
+        // Phones: the rows are a saved outfit, so this opens it (the tablet shows it in a corner).
+        <ActionButton
+          onClick={() => open('outfit', saved.id)}
+          label="View"
+          rail={rail}
+          keepIcon
+          icon={
+            saved.photo ? (
+              <img src={img(saved.photo)} alt="" className="size-7 max-w-none shrink-0 rounded-full object-cover" />
+            ) : (
+              <BookmarkCheck size={20} />
+            )
+          }
+          done
+        />
+      ) : (
+        <ActionButton
+          onClick={save}
+          disabled={!combo.length || busy !== null}
+          label={saved ? 'Saved' : 'Save outfit'}
+          rail={rail}
+          icon={saved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
+          done={!!saved}
+        />
+      )}
     </div>
   );
 
@@ -381,7 +435,34 @@ export function Build({ person }: { person: PersonId }) {
         {rail && actions}
       </ScreenHeader>
 
+      {state.editing && (
+        <div className="mx-4 mb-1 flex min-h-12 shrink-0 items-center gap-2 rounded-md bg-stage pr-1 pl-4 rail:mx-8">
+          <Pencil size={16} className="shrink-0 text-muted" />
+          <p className="min-w-0 flex-1 truncate text-label">
+            Editing <span className="font-medium">{state.editing.name ?? 'outfit'}</span>
+          </p>
+          <button
+            onClick={save}
+            disabled={busy !== null || !combo.length}
+            className="min-h-11 shrink-0 rounded-full px-3 text-label text-accent"
+          >
+            Save as new
+          </button>
+          <button
+            onClick={() => setBuild(person, () => ({ editing: null }))}
+            className="min-h-11 shrink-0 rounded-full px-3 text-label text-muted"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+
       <div className="relative flex min-h-0 flex-1 flex-col pb-2">
+        <AnimatePresence>
+          {saved && !state.editing && rail && (
+            <SavedPeek key={saved.id} outfit={saved} onOpen={() => open('outfit', saved.id)} />
+          )}
+        </AnimatePresence>
         {rows.map((r) =>
           !cards[r.category].some((k) => k.item) ? (
             <EmptyRow key={r.key} label={r.label} action={r.empty} onAdd={() => router.push(`/${person}/add`)} />
@@ -430,6 +511,8 @@ export function Build({ person }: { person: PersonId }) {
           if (s) shuffle(s);
         }}
       />
+
+      <OutfitPhotoSheet outfit={photoFor} onClose={() => setPhotoFor(null)} />
     </div>
   );
 }
@@ -489,6 +572,35 @@ function EmptyRow({ label, action, onAdd }: { label: string; action: string; onA
   );
 }
 
+/** The rows add up to a saved outfit: it pops up in the corner, with its photo if it has one. */
+function SavedPeek({ outfit, onOpen }: { outfit: Outfit; onOpen: () => void }) {
+  return (
+    <motion.button
+      initial={{ opacity: 0, scale: 0.85, y: 12 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.85, y: 12 }}
+      transition={spring.snappy}
+      whileTap={{ scale: 0.96 }}
+      onClick={onOpen}
+      className="absolute right-3 bottom-3 z-20 flex items-center gap-3 rounded-lg bg-paper p-1.5 pr-3 shadow-[0_8px_28px_var(--shadow-cutout)] ring-1 ring-line rail:right-8"
+    >
+      {outfit.photo ? (
+        <img src={img(outfit.photo)} alt="" className="h-28 w-21 rounded-md object-cover rail:h-36 rail:w-27" />
+      ) : (
+        <span className="grid size-11 place-items-center rounded-md bg-stage text-accent">
+          <BookmarkCheck size={20} />
+        </span>
+      )}
+      <span className="text-left">
+        <span className="block text-caption text-muted">Saved outfit</span>
+        <span className="flex items-center gap-0.5 text-label font-medium">
+          {outfit.name ?? 'View outfit'} <ChevronRight size={16} className="text-muted" />
+        </span>
+      </span>
+    </motion.button>
+  );
+}
+
 function ActionButton({
   onClick,
   label,
@@ -539,5 +651,70 @@ function ActionButton({
       </motion.span>
       {label}
     </motion.button>
+  );
+}
+
+/** Right after saving: offer to add a photo of the person wearing it. */
+function OutfitPhotoSheet({ outfit, onClose }: { outfit: Outfit | null; onClose: () => void }) {
+  const camera = useRef<HTMLInputElement>(null);
+  const library = useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+
+  const onFile = async (file: File | undefined) => {
+    if (!file || !outfit) return;
+    setProgress(0);
+    try {
+      await uploadOutfitPhoto(outfit, file, setProgress);
+      onClose();
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  return (
+    <Sheet open={!!outfit} onClose={onClose}>
+      <div className="px-3 pb-4">
+        <motion.p
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={spring.settle}
+          className="flex items-center gap-2 font-serif text-title"
+        >
+          <BookmarkCheck size={24} className="text-accent" /> Outfit saved
+        </motion.p>
+        <p className="mt-1 text-label text-muted">Add a photo of you wearing it? It&apos;ll show first in Outfits.</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <button
+          onClick={() => camera.current?.click()}
+          disabled={progress !== null}
+          className="flex min-h-14 items-center justify-center gap-3 rounded-lg bg-ink text-body font-medium text-on-ink disabled:opacity-60"
+        >
+          <Camera size={20} />
+          {progress === null ? 'Take a photo' : `Uploading… ${Math.round(progress * 100)}%`}
+        </button>
+        <button
+          onClick={() => library.current?.click()}
+          disabled={progress !== null}
+          className="flex min-h-14 items-center justify-center gap-3 rounded-lg bg-stage text-body font-medium"
+        >
+          <Images size={20} /> Choose a photo
+        </button>
+        <button onClick={onClose} className="min-h-tap text-label text-muted">
+          Not now
+        </button>
+      </div>
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture
+        hidden
+        onChange={(e) => onFile(e.target.files?.[0])}
+      />
+      <input ref={library} type="file" accept="image/*" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+    </Sheet>
   );
 }

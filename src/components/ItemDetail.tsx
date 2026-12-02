@@ -17,6 +17,7 @@ import {
 import { wornLabel } from '@/lib/dates';
 import { dropItem, putItem, updateItem } from '@/lib/items';
 import { spring } from '@/lib/motion';
+import { useOverlayNav } from '@/lib/overlays';
 import { sharedWith } from '@/lib/person';
 import { invalidate, useQuery } from '@/lib/query';
 import { ITEM_PHOTO_MAX, resizeImage, upload } from '@/lib/resize';
@@ -24,6 +25,7 @@ import { useRouter } from 'next/navigation';
 import { Sheet } from './Sheet';
 import { TagEditor, tagSummary } from './TagEditor';
 import { EditableTitle, Overlay, Reveal, Section } from './Overlay';
+import { OutfitTile } from './OutfitTile';
 
 export function ItemDetail({ id, person, onClose }: { id: number; person: PersonId; onClose: () => void }) {
   const { data: items, refresh } = useQuery<Item[]>(itemsKey(person));
@@ -35,6 +37,7 @@ export function ItemDetail({ id, person, onClose }: { id: number; person: Person
   const { data: people } = useQuery<Person[]>(peopleKey);
   const [retaking, setRetaking] = useState(false);
   const router = useRouter();
+  const { open } = useOverlayNav();
 
   // A retaken photo is being cut out: check back until it's done.
   const processing = item?.status === 'processing' || item?.ai?.status === 'processing';
@@ -145,11 +148,9 @@ export function ItemDetail({ id, person, onClose }: { id: number; person: Person
 
           <Section title={outfits?.length ? `In ${outfits.length === 1 ? 'one outfit' : `${outfits.length} outfits`}` : 'Outfits'}>
             {outfits?.length ? (
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-3 gap-3">
                 {outfits.map((o) => (
-                  <span key={o.id} className="rounded-full bg-stage px-3 py-1.5 text-label">
-                    {o.name ?? 'Outfit'}
-                  </span>
+                  <OutfitTile key={o.id} outfit={o} caption={false} onOpen={() => open('outfit', o.id, 'item')} />
                 ))}
               </div>
             ) : (
