@@ -120,5 +120,19 @@ export interface CalendarData {
 
 export const calendarKey = (person: PersonId, from: string, to: string) =>
   `/calendar?person=${person}&from=${from}&to=${to}`;
+
+/** Item ids per row, in layer order. An empty list = nothing (headwear: None). */
+export type Selection = Record<Category, number[]>;
+
+export interface Suggestion {
+  date: string;
+  source: 'outfit' | 'pieces' | 'empty';
+  outfitId: number | null;
+  /** The outfit was planned for today on the calendar. */
+  planned?: boolean;
+  selected: Selection;
+  showOuterwear: boolean;
+}
+
 export const suggestionKey = (person: PersonId) => `/suggestion?person=${person}`;
 export const peopleKey = '/people';

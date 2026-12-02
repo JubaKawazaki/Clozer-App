@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bookmark, BookmarkCheck, Camera, ChevronRight, Images, ListFilter, Pencil, Plus, Shuffle, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Camera, Check, ChevronRight, Images, ListFilter, Pencil, Plus, Shuffle, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -13,17 +13,20 @@ import {
   MAX_LAYERS,
   outfitsKey,
   stylesKey,
+  suggestionKey,
   suitsTemperature,
+  wornKey,
   type Category,
   type Item,
   type Outfit,
   type PersonId,
+  type Suggestion,
 } from '@/lib/api';
 import { getBuild, setBuild, useBuild, type BuildState, type Picks } from '@/lib/buildState';
 import { localToday } from '@/lib/dates';
 import { useRail } from '@/lib/device';
 import { spring } from '@/lib/motion';
-import { uploadOutfitPhoto } from '@/lib/outfits';
+import { uploadOutfitPhoto, wearToday } from '@/lib/outfits';
 import { useOverlayNav } from '@/lib/overlays';
 import { invalidate, useQuery } from '@/lib/query';
 import { Empty, PrimaryButton } from './Empty';
@@ -31,6 +34,7 @@ import { ScreenHeader } from './ScreenHeader';
 import { Sheet } from './Sheet';
 import { SwipeRow, type Card, type RowHandle } from './SwipeRow';
 import { Toast, type ToastMessage } from './Toast';
+import { WEATHER_MAX_AGE, type Weather } from './WeatherLine';
 
 /** `grow`: each row's share of the height; the big pieces get the most. */
 const ROW_TYPES: { id: Category; label: string; empty: string; grow: number }[] = [
@@ -69,16 +73,20 @@ export function Build({ person }: { person: PersonId }) {
   const search = useSearchParams();
   const rail = useRail();
   const { data: items, loading } = useQuery<Item[]>(itemsKey(person));
+  const { data: weather } = useQuery<Weather>('/weather', { maxAge: WEATHER_MAX_AGE });
+  const day = localToday();
+  // The date in the key means a tablet left running loads a fresh pick each morning.
+  const { data: suggestion } = useQuery<Suggestion>(`${suggestionKey(person)}&day=${day}`);
   const { data: outfits } = useQuery<Outfit[]>(outfitsKey(person));
+  const { data: worn } = useQuery<{ date: string; itemIds: number[] }>(wornKey(person));
   const state = useBuild(person);
   const rowRefs = useRef<Record<string, RowHandle | null>>({});
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [photoFor, setPhotoFor] = useState<Outfit | null>(null);
-  const [busy, setBusy] = useState<'save' | null>(null);
+  const [busy, setBusy] = useState<'save' | 'wear' | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const { open } = useOverlayNav();
   const { data: styleList } = useQuery<string[]>(stylesKey);
-  const day = localToday();
 
   // A piece tagged with several categories shows up in each of those rows.
   const cards = useMemo(() => {
@@ -93,8 +101,8 @@ export function Build({ person }: { person: PersonId }) {
     return out;
   }, [items]);
 
-  // Unless toggled, the outerwear row follows the daily pick once step 6 lands.
-  const showOuterwear = state.outerwear ?? false;
+  // Unless toggled, the outerwear row follows today's pick (which decides whether weather counts).
+  const showOuterwear = state.outerwear ?? suggestion?.showOuterwear ?? false;
   const rows: Row[] = ROW_TYPES.filter((r) => r.id !== 'outerwear' || showOuterwear).flatMap((r) => {
     const layers = LAYERED.includes(r.id) ? Math.max(1, state.selected[r.id]?.length ?? 1) : 1;
     const one = CATEGORIES.find((c) => c.id === r.id)!.one;
@@ -137,18 +145,17 @@ export function Build({ person }: { person: PersonId }) {
     router.replace(pathname);
   }, [around, items, person, day, router, pathname]);
 
-  // First visit of the day: start each row on a piece (None stays None).
+  // Fill the rows with today's pick, once per day (unless something else already did).
   useEffect(() => {
-    if (!items || getBuild(person).seeded === day) return;
-    const selected: Picks = {};
-    for (const r of ROW_TYPES) {
-      selected[r.id] = [cards[r.id].find((c) => c.item)?.item?.id ?? null];
-    }
-    if (selected.top?.some((id) => id && cards.top.find((k) => k.item?.id === id)?.item?.dress)) {
-      selected.bottom = [null];
-    }
-    setBuild(person, () => ({ selected, locked: [], outerwear: null, seeded: day, editing: null, beforeDress: null }));
-  }, [items, cards, person, day]);
+    if (!suggestion || around || getBuild(person).seeded === day) return;
+    setBuild(person, () => ({
+      selected: { ...suggestion.selected },
+      outerwear: suggestion.showOuterwear ? true : null,
+      locked: [],
+      seeded: day,
+      editing: null,
+    }));
+  }, [suggestion, around, person, day]);
 
   // What's on screen, row by row (a piece showing in two rows counts once).
   const pieces = (() => {
@@ -165,6 +172,7 @@ export function Build({ person }: { person: PersonId }) {
   const editing = state.editing && outfits?.find((o) => o.id === state.editing!.id);
   const asSaved = (o: Outfit) => o.items.map((i) => `${i.id}:${i.slot}`).join();
   const unchanged = !!editing && asSaved(editing) === pieces.map((p) => `${p.id}:${p.slot}`).join();
+  const wornToday = combo.length > 0 && combo.every((id) => worn?.itemIds.includes(id));
 
   const isDress = (id: number | null | undefined) =>
     !!id && !!cards.top.find((k) => k.item?.id === id)?.item?.dress;
@@ -216,8 +224,7 @@ export function Build({ person }: { person: PersonId }) {
 
   /** `filter`: only this style where a row has it (the Shuffle filter), instead of following the top. */
   const shuffle = (filter = state.styleFilter) => {
-    // Weather-aware shuffling arrives with the daily pick (step 6).
-    const temp = undefined;
+    const temp = weather?.temperature;
     const next: Picks = {};
     const lockedPieces = rows.filter((r) => state.locked.includes(r.key)).map(itemAt).flatMap((i) => (i ? [i] : []));
     // Locked rows keep their piece; nothing else may reuse it.
@@ -257,6 +264,10 @@ export function Build({ person }: { person: PersonId }) {
     // Landed on a dress: it goes on its own.
     spinTo((next.top ?? []).some(isDress) ? { ...next, ...dressOff() } : next, { beforeDress: null });
   };
+
+  const backToPick = () =>
+    suggestion &&
+    spinTo(suggestion.selected, { locked: [], outerwear: suggestion.showOuterwear ? true : null });
 
   /** Add another top / outerwear row, starting on a piece not already in the outfit. */
   const addLayer = (c: Category) => {
@@ -309,6 +320,18 @@ export function Build({ person }: { person: PersonId }) {
     }
   };
 
+  const wear = async () => {
+    setBusy('wear');
+    try {
+      const undo = await wearToday(person, combo);
+      setToast({ id: Date.now(), text: 'Logged for today', action: { label: 'Undo', run: undo } });
+    } catch (e) {
+      setToast({ id: Date.now(), text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (loading) return null;
   if (!(items ?? []).some((i) => i.categories.length)) {
     return (
@@ -322,6 +345,35 @@ export function Build({ person }: { person: PersonId }) {
       </div>
     );
   }
+
+  const shownIds = (c: Category) => rows.filter((r) => r.category === c).flatMap((r) => (itemAt(r) ? [itemAt(r)!.id] : []));
+  const isPick =
+    !!suggestion &&
+    suggestion.source !== 'empty' &&
+    showOuterwear === suggestion.showOuterwear &&
+    ROW_TYPES.every(
+      (t) => (t.id === 'outerwear' && !showOuterwear) || shownIds(t.id).join() === suggestion.selected[t.id].join(),
+    );
+  const weatherText =
+    weather &&
+    `${weather.current ?? weather.high}°, ${weather.summary.toLowerCase()}${
+      weather.precipChance >= 30 ? `, ${weather.precipChance}% rain` : ''
+    }${weather.conditions.includes('windy') ? ', windy' : ''}`;
+  const subtitle =
+    suggestion && suggestion.source !== 'empty' ? (
+      <>
+        {isPick ? (
+          <span className="text-accent">{suggestion.planned ? 'Planned for today' : "Today's pick"}</span>
+        ) : (
+          <button onClick={backToPick} className="-my-2 py-2 text-accent underline-offset-2 active:underline">
+            Back to today&apos;s pick
+          </button>
+        )}
+        {weatherText && <> · {weatherText}</>}
+      </>
+    ) : (
+      weatherText
+    );
 
   const outerwearToggle = (
     <button
@@ -391,6 +443,15 @@ export function Build({ person }: { person: PersonId }) {
           done={!!saved}
         />
       )}
+      <ActionButton
+        onClick={wear}
+        disabled={!combo.length || busy !== null || wornToday}
+        label={wornToday ? 'Worn today' : 'Wear today'}
+        rail={rail}
+        primary
+        icon={<Check size={20} strokeWidth={2.2} />}
+        done={wornToday}
+      />
     </div>
   );
 
@@ -430,7 +491,7 @@ export function Build({ person }: { person: PersonId }) {
 
   return (
     <div className="flex h-full flex-col">
-      <ScreenHeader title="Build">
+      <ScreenHeader title="Build" subtitle={subtitle}>
         {outerwearToggle}
         {rail && actions}
       </ScreenHeader>

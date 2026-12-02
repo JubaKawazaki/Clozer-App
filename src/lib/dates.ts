@@ -8,14 +8,14 @@ export function relativeDay(date: string | null | undefined): string | null {
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';
   if (days < 14) return `${days} days ago`;
-  return then.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 /** "Oct 24", with the year when it isn't this year. */
 export function shortDate(date: string): string {
   const d = new Date(`${date}T12:00`);
   const year = d.getFullYear() !== new Date().getFullYear();
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(year && { year: 'numeric' }) });
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(year && { year: 'numeric' }) });
 }
 
 export const wornLabel = (date: string | null | undefined) => {

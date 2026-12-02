@@ -9,12 +9,12 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 - [x] 3. Closet : liste, ajout/upload, tags, détail d'un vêtement
 - [x] 4. Build : composeur de tenues
 - [x] 5. Outfits + calendrier
-- [ ] 6. Home : suggestion du jour, météo, wear log
+- [x] 6. Home : météo, suggestion du jour, wear log
 - [ ] 7. Finitions
 
 ## Points de retour
 
-- **Tags par étape validée** : `step-1-foundation` (`1545a54`), `step-2-profiles` (`52fc0e5`), `step-3-closet` (`ab1497a`), `step-4-build` (`fdca612`), `step-5-outfits`. `laravel-final` (`21af312`) garde l'ancienne app Laravel.
+- **Tags par étape validée** : `step-1-foundation` (`1545a54`), `step-2-profiles` (`52fc0e5`), `step-3-closet` (`ab1497a`), `step-4-build` (`fdca612`), `step-5-outfits`, `step-6-home`. `laravel-final` (`21af312`) garde l'ancienne app Laravel.
 - **Revenir à un fichier ou un écran** : `git checkout step-3-closet -- src/components/Closet.tsx` (copie la version du tag dans le dossier de travail, sans rien committer).
 - **Explorer une piste sans toucher à l'état courant** : `git switch -c wip/essai step-4-build`, ou un worktree (`git worktree add ../clozer-essai step-4-build`).
 - **Sauvegarde des données** : `node scripts/backup-data.mjs` écrit une copie datée dans `backups/AAAA-MM-JJ_HHMMSS/` (base via l'API de backup SQLite, donc cohérente même serveur allumé, + `images/`). À lancer avant chaque étape sensible.
@@ -46,6 +46,7 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 
 ## Mis de côté (à reprendre après l'étape 7)
 
+- **rembg (détourage)** : toujours à relancer quand on veut de vrais cutouts (voir la section « Background remover » plus haut). Tant qu'il est `down`, les vêtements restent en `failed` et affichent la photo d'origine. À reprendre : lancer le conteneur Docker, vérifier `"rembg":"up"`, puis « Try again » sur les pièces en échec.
 - **Tutoriel** : bouton « How it works » affiche juste une alerte. Reprendre `web/src/components/Tutorial.tsx`, `lib/tutorial.ts`.
 - **Spotify** : entièrement absent (routes, tokens, lecteur). Reprendre `server/src/spotify.ts`, `routes/spotify.ts`, `web/src/components/Music.tsx`, `lib/spotify.ts`.
 - **IA « Make it perfect »** : absent. Reprendre `server/src/ai.ts`, `enhance.ts`, boutons dans `ItemDetail`.
@@ -53,6 +54,6 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 - **PWA** : manifest, icônes, apple-touch-icon non portés.
 - **Détection de la personne côté client** : la liste des profils est chargée côté client (bref écran vide au premier paint). Passer à un rendu serveur si gênant.
 - **`/api/config`** : pas encore exposé (idleTimeoutSeconds, ai).
-- **Build → parties différées (étape 6)** : météo dans le sous-titre, amorçage par la suggestion du jour et « Back to today's pick », bouton « Wear today » dans Build, `MusicStrip`. Shuffle n'est pas encore conscient de la météo (`temp = undefined`).
-- **Calendrier → plan du jour** : un plan posé sur aujourd'hui est bien enregistré, mais il n'amorce pas encore Build tant que la suggestion du jour (étape 6) n'existe pas.
+- **Build → météo et suggestion** : en place (sous-titre météo, suggestion du jour déterministe, « Back to today's pick », « Wear today », shuffle conscient de la température, plan du jour qui amorce Build). `rules.useWeather` reste à `false` comme dans la référence : la météo est affichée mais n'écarte pas encore les pièces.
+- **`MusicStrip`** : absent, il dépend de Spotify (voir ci-dessus).
 - **Détail d'un vêtement → « Make it perfect »** : absent (voir IA ci-dessus).

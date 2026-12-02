@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { NameSheet } from '@/components/NameSheet';
+import { WeatherLine } from '@/components/WeatherLine';
 import { peopleKey, type Person, type PersonId } from '@/lib/api';
 import { useLargeScreen } from '@/lib/device';
 import { spring } from '@/lib/motion';
@@ -41,7 +42,7 @@ export default function ProfilesPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="h-6 pt-[max(1.5rem,env(safe-area-inset-top))]" />
+      <WeatherLine className="px-6 pt-[max(1.5rem,env(safe-area-inset-top))] text-center" />
       <div
         className={
           many

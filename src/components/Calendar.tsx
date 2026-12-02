@@ -8,11 +8,13 @@ import {
   api,
   calendarKey,
   outfitsKey,
+  suggestionKey,
   wornKey,
   type CalendarData,
   type Outfit,
   type PersonId,
 } from '@/lib/api';
+import { setBuild } from '@/lib/buildState';
 import { localToday } from '@/lib/dates';
 import { spring } from '@/lib/motion';
 import { wearToday } from '@/lib/outfits';
@@ -89,8 +91,11 @@ export function Calendar({ month, person }: { month: string; person: PersonId })
       invalidate(`/items?person=${person}`);
       invalidate(outfitsKey(person));
     }
-    // Step 6: a plan for today becomes the daily pick, so Build reloads it.
-    void date;
+    // A plan for today replaces the daily pick, so Build reloads it.
+    if (date === today && !wore) {
+      invalidate(suggestionKey(person));
+      setBuild(person, (s) => (s.editing ? {} : { seeded: null }));
+    }
   };
 
   const run = async (date: string, action: () => Promise<unknown>, opts?: { wore?: boolean }) => {
@@ -142,7 +147,7 @@ export function Calendar({ month, person }: { month: string; person: PersonId })
         <div className="flex min-w-0 flex-col rail:min-h-0 rail:flex-1">
           <div className="flex items-center gap-1 pb-3">
             <h1 className="mr-auto pl-1 font-serif text-title">
-              {new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+              {new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
             </h1>
             {valid !== today.slice(0, 7) && (
               <button
@@ -192,7 +197,7 @@ export function Calendar({ month, person }: { month: string; person: PersonId })
                   whileTap={{ scale: 0.95 }}
                   transition={spring.snappy}
                   onClick={() => setSelected(d.date)}
-                  aria-label={new Date(`${d.date}T12:00`).toLocaleDateString(undefined, {
+                  aria-label={new Date(`${d.date}T12:00`).toLocaleDateString('en-US', {
                     month: 'long',
                     day: 'numeric',
                   })}
@@ -301,7 +306,7 @@ function DayPanel({
 }) {
   const { open } = useOverlayNav();
   const past = day.date < today;
-  const label = new Date(`${day.date}T12:00`).toLocaleDateString(undefined, {
+  const label = new Date(`${day.date}T12:00`).toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
