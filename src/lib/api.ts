@@ -95,6 +95,12 @@ export const WEATHER: { id: WeatherTag; label: string }[] = [
 ];
 export const TEMPERATURES: Temperature[] = ['hot', 'warm', 'cool', 'cold'];
 
+/** Whether a piece suits today's temperature (no temperature tags = any). Mirrors server rules.ts. */
+export function suitsTemperature(item: Item, today: Temperature | undefined) {
+  const temps = item.weather.filter((t): t is Temperature => (TEMPERATURES as string[]).includes(t));
+  return !today || temps.length === 0 || temps.includes(today);
+}
+
 /** Rows that can hold more than one piece (layers). */
 export const LAYERED: Category[] = ['outerwear', 'top'];
 export const MAX_LAYERS = 3;

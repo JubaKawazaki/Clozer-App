@@ -7,10 +7,33 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 - [x] 1. Socle Next.js, SQLite, migrations 001→007
 - [x] 2. Profils, API people, avatar, shell de navigation
 - [x] 3. Closet : liste, ajout/upload, tags, détail d'un vêtement
-- [ ] 4. Build : composeur de tenues
+- [x] 4. Build : composeur de tenues
 - [ ] 5. Outfits + calendrier
 - [ ] 6. Home : suggestion du jour, météo, wear log
 - [ ] 7. Finitions
+
+## Background remover (rembg)
+
+- **Rôle** : détoure chaque photo de vêtement (PNG transparent), puis `frameCutout` nettoie et recadre. Sans lui, la pièce garde sa photo d'origine (`status = failed`) et le bouton « Try again » du détail relance le détourage.
+- **État actuel** : service absent en local, `/api/health` renvoie `"rembg":"down"`. Un upload reste en `processing` ~3 min (18 tentatives espacées de 10 s) avant de basculer en `failed`.
+- **Pour le lancer** (Docker) :
+  `docker run -d --name closet-rembg -p 7000:7000 -e U2NET_HOME=/models -e HOME=/tmp -e NUMBA_CACHE_DIR=/tmp -v <chemin>/data/models:/models danielgatis/rembg:latest s --host 0.0.0.0 --port 7000 --log_level info`
+  Puis garder `REMBG_URL=http://localhost:7000` et `REMBG_MODEL=isnet-general-use`.
+- **Coût** : premier lancement télécharge le modèle (~170 Mo, gardé dans `data/models`) ; ~1 min de démarrage à froid ; ~1,7 Go de RAM une fois chargé (2,5 Go max).
+- **Vérifier** : `GET /api/health` doit renvoyer `"rembg":"up"`, puis « Try again » sur une pièce en échec.
+- **Amélioration possible** : afficher l'état de rembg dans l'UI (bandeau « détourage indisponible ») au lieu de laisser l'upload en attente.
+- **Repli non testé en direct** : le code de secours (`status = failed`, vignette depuis la photo) est porté tel quel depuis `server/src/processing.ts`.
+
+## Idées à creuser
+
+### Avatar 3D / mannequin morphologique
+
+- **But** : transformer les photos de vêtements en rendus 3D portés par un avatar ou un mannequin qui reprend la morphologie de la personne (taille, poids, carrure, longueur de jambe, etc.).
+- **Intérêt** : voir le tombé réel d'une pièce, comparer les silhouettes, et rendre le Build plus parlant qu'un simple collage de cutouts.
+- **Pistes techniques** : avatar 3D paramétrique (SMPL / SMPL-X ou équivalent) construit à partir de quelques mesures ; drapé de vêtements (simulation de tissu ou génération IA image-to-3D) ; rendu temps réel (three.js / WebGL) ou pré-rendu par IA.
+- **Données à stocker** : profil morphologique par personne (taille, poids, mensurations, préférences de coupe) + une photo de référence pour l'avatar.
+- **Étapes envisagées** : (1) formulaire morphologie dans le profil, (2) avatar neutre, (3) projection des cutouts sur l'avatar, (4) rendu 3D/IA dans le Build et le détail d'un vêtement.
+- **Détails** : à préciser plus tard avec l'utilisateur.
 
 ## Mis de côté (à reprendre après l'étape 7)
 
@@ -21,7 +44,6 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 - **PWA** : manifest, icônes, apple-touch-icon non portés.
 - **Détection de la personne côté client** : la liste des profils est chargée côté client (bref écran vide au premier paint). Passer à un rendu serveur si gênant.
 - **`/api/config`** : pas encore exposé (idleTimeoutSeconds, ai).
-- **rembg** : service absent en local. Les uploads garderont la photo originale (`status = failed`) tant que rembg ne tourne pas sur le port 7000.
-- **Détail d'un vêtement → section Outfits** : l'API `/api/items/:id/outfits` renvoie `[]` pour l'instant. Les vignettes d'outfits reviennent à l'étape 5 (`OutfitTile`, `outfitsWithItem`).
+- **Détail d'un vêtement → section Outfits** : l'API `/api/items/:id/outfits` renvoie désormais les vraies tenues ; le détail affiche leurs noms en pastilles. Les vignettes cliquables reviennent à l'étape 5 (`OutfitTile`, overlay outfit).
+- **Build → parties différées** : météo dans le sous-titre, amorçage par la suggestion du jour et « Back to today's pick », « Wear today », mode édition d'une tenue, feuille photo de tenue, `SavedPeek`, `MusicStrip`, overlay outfit. Shuffle n'est pas encore conscient de la météo (`temp = undefined`) tant que l'étape 6 n'apporte pas la suggestion.
 - **Détail d'un vêtement → « Make it perfect »** : absent (voir IA ci-dessus).
-- **Vérification du repli `failed`** : non testée en direct car rembg échoue après ~3 min de tentatives ; le code est porté tel quel depuis `server/src/processing.ts`.

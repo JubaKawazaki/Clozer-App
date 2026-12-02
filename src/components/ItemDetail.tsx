@@ -144,7 +144,17 @@ export function ItemDetail({ id, person, onClose }: { id: number; person: Person
           )}
 
           <Section title={outfits?.length ? `In ${outfits.length === 1 ? 'one outfit' : `${outfits.length} outfits`}` : 'Outfits'}>
-            <p className="text-label text-muted">Not in any saved outfits yet. Build one around it.</p>
+            {outfits?.length ? (
+              <div className="flex flex-wrap gap-2">
+                {outfits.map((o) => (
+                  <span key={o.id} className="rounded-full bg-stage px-3 py-1.5 text-label">
+                    {o.name ?? 'Outfit'}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-label text-muted">Not in any saved outfits yet. Build one around it.</p>
+            )}
           </Section>
 
           {own && (

@@ -27,3 +27,7 @@ export const useLargeScreen = () => useMedia('(min-width: 600px) and (min-height
 
 /** Tablet in landscape: navigation moves to a side rail to give Build its height back. */
 export const useRail = () => useMedia('(orientation: landscape) and (min-height: 600px)');
+
+/** Skip long animations for people who asked the system to reduce motion. */
+export const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
