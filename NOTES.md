@@ -35,6 +35,33 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 
 ## Idées à creuser
 
+### Identité visuelle et design
+
+- **Objectif** : passer d'un portage fidèle de la référence à une identité propre, sans casser l'usage tablette (paysage) / téléphone (portrait).
+- **À définir ensemble** : nom et ton (garder « Clozer » ?), logotype/wordmark, favicon et icônes d'app, palette claire/sombre, couleur d'accent, typographie (Instrument Sans/Serif ou autre), échelle de titres, rayons, ombres, iconographie (lucide), motion (durées, ressorts), états vides et micro-copy.
+- **Méthode proposée** : moodboard et références → tokens dans `globals.css` → un écran pilote (Build ou Closet) → généralisation écran par écran → vérification contraste AA et `reducedMotion`.
+- **Points à trancher** : chaleur vs sobriété, densité d'information sur tablette, place des photos (cutouts) dans la composition, cohérence des overlays.
+- **Livrables** : `DESIGN.md` (principes + tokens), assets (logo, icônes, splash), avant/après par écran.
+
+### Profil, avatar et mensurations
+
+- **Édition du profil** : nom, photo, suppression ; accessible depuis le menu de la personne et l'écran d'accueil.
+- **Ajustement de la photo de profil** : après import, recadrage carré avec zoom, déplacement et rotation, aperçu rond ; conserver l'original et stocker la version recadrée (avatar net sur tablette comme sur téléphone).
+- **Détails personnels** (tous optionnels) : taille, poids si souhaité, carrure/épaules, poitrine, taille, hanches, entrejambe, longueur de bras, pointure, coupe préférée (slim / regular / oversize), unités cm ou ft-in.
+- **Localisation par personne** : ville/coordonnées pour une météo propre à chacun (aujourd'hui la météo est globale via `LAT`/`LON`).
+- **Usages prévus** : avatar 3D / mannequin morphologique (voir ci-dessous), conseils de taille et de tombé, suggestion météo par personne, colorimétrie, statistiques.
+- **Confidentialité** : données stockées en local avec `data/`, export et suppression faciles, rien de partagé par défaut.
+- **Technique** : nouvelles colonnes ou table `person_profile`, `GET/PATCH /api/people/:id/profile`, formulaire en sections repliables, validation douce, migration SQLite dédiée.
+- **UI** : sections « Photo », « Mensurations », « Préférences », valeurs facultatables, curseurs/segments pour la carrure, aperçu de l'avatar au fil de la saisie.
+
+### Autres idées (vrac, à trier plus tard)
+
+- Statistiques : coût par port, pièces les plus/moins portées, tenues par saison.
+- Recherche et filtres dans le closet (couleur, style, saison, dernière date portée).
+- Favoris, liste d'envies, valise/packing list, historique des tenues.
+- Gestion du foyer : partage de pièces, rôles, plusieurs tablettes.
+- Onboarding première ouverture, mode kiosque tablette, haptique légère, i18n.
+
 ### Avatar 3D / mannequin morphologique
 
 - **But** : transformer les photos de vêtements en rendus 3D portés par un avatar ou un mannequin qui reprend la morphologie de la personne (taille, poids, carrure, longueur de jambe, etc.).
@@ -53,6 +80,7 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 
 ## Mis de côté (à reprendre après l'étape 7)
 
+- **Refonte visuelle + profil enrichi** : identité graphique de l'app, recadrage/ajustement de la photo de profil, mensurations (taille, carrure…) et préférences — voir la section « Idées à creuser ». À cadrer ensemble avec un plan avant de coder.
 - **rembg (détourage)** : toujours à relancer quand on veut de vrais cutouts (voir la section « Background remover » plus haut). Tant qu'il est `down`, les vêtements restent en `failed` et affichent la photo d'origine. À reprendre : lancer le conteneur Docker, vérifier `"rembg":"up"`, puis « Try again » sur les pièces en échec.
 - **Tutoriel** : bouton « How it works » affiche juste une alerte. Reprendre `web/src/components/Tutorial.tsx`, `lib/tutorial.ts`.
 - **Spotify** : entièrement absent (routes, tokens, lecteur). Reprendre `server/src/spotify.ts`, `routes/spotify.ts`, `web/src/components/Music.tsx`, `lib/spotify.ts`.
