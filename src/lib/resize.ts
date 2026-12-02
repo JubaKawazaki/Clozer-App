@@ -3,6 +3,12 @@
  * (JPEG where the browser can't encode WebP, e.g. Safari). Decoding in the browser
  * is also what turns iPhone HEIC into something the server can read.
  */
+
+/**
+ * Clothing photos go up large: the piece often fills only part of the frame, and the cutout
+ * is cropped from it, so the extra pixels are what keep it sharp on the tablet.
+ */
+export const ITEM_PHOTO_MAX = 2400;
 export async function resizeImage(file: Blob, max = 1200): Promise<Blob> {
   const source = await decode(file);
   const { width, height } = source;

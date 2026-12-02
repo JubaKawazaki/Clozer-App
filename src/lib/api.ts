@@ -16,6 +16,43 @@ export interface AppConfig {
   ai: boolean;
 }
 
+export interface Item {
+  id: number;
+  owner: PersonId;
+  shared: boolean;
+  /** Rows it can go in; empty = still needs tagging. */
+  categories: Category[];
+  /** Weather it suits; empty = any weather. */
+  weather: WeatherTag[];
+  styles: string[];
+  name: string | null;
+  original: string;
+  cutout: string | null;
+  thumb: string | null;
+  status: 'processing' | 'ready' | 'failed';
+  /** The AI-recreated version ("Make it perfect"), if one was asked for. */
+  ai: { status: 'processing' | 'ready' | 'failed'; error: string | null } | null;
+  /** `cutout`/`thumb` are the AI version rather than the real photo. */
+  useAi: boolean;
+  /** A top that's a dress: worn without bottoms or outerwear. */
+  dress: boolean;
+  archived: boolean;
+  createdAt: string;
+  lastWorn: string | null;
+}
+
+export interface Outfit {
+  id: number;
+  person: PersonId;
+  name: string | null;
+  photo: string | null;
+  createdAt: string;
+  lastWorn: string | null;
+  /** Pieces head to toe, layers in order; `slot` is the Build row each was saved in. */
+  items: (Item & { slot: Category | null })[];
+  existing?: boolean;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
