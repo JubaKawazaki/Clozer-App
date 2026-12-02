@@ -3,6 +3,7 @@
 /out
 /build
 /data
+/backups
 .env
 .env.local
 .env.*.local

@@ -12,6 +12,15 @@ Portage de `REFERENCES/Closet-main` (Express + SQLite + Vite) vers Next.js 16 + 
 - [ ] 6. Home : suggestion du jour, météo, wear log
 - [ ] 7. Finitions
 
+## Points de retour
+
+- **Tags par étape validée** : `step-1-foundation` (`1545a54`), `step-2-profiles` (`52fc0e5`), `step-3-closet` (`ab1497a`), `step-4-build` (`fdca612`). `laravel-final` (`21af312`) garde l'ancienne app Laravel.
+- **Revenir à un fichier ou un écran** : `git checkout step-3-closet -- src/components/Closet.tsx` (copie la version du tag dans le dossier de travail, sans rien committer).
+- **Explorer une piste sans toucher à l'état courant** : `git switch -c wip/essai step-4-build`, ou un worktree (`git worktree add ../clozer-essai step-4-build`).
+- **Sauvegarde des données** : `node scripts/backup-data.mjs` écrit une copie datée dans `backups/AAAA-MM-JJ_HHMMSS/` (base via l'API de backup SQLite, donc cohérente même serveur allumé, + `images/`). À lancer avant chaque étape sensible.
+- **À ne pas perdre** : `data/` et `backups/` sont gitignorés — ce sont les seules copies des profils, vêtements et photos.
+- **Distant** : `origin` pointe sur GitHub. Les tags sont locaux pour l'instant ; `git push --tags` les publiera quand voulu. Pas de `reset --hard` sur `main` sans accord.
+
 ## Background remover (rembg)
 
 - **Rôle** : détoure chaque photo de vêtement (PNG transparent), puis `frameCutout` nettoie et recadre. Sans lui, la pièce garde sa photo d'origine (`status = failed`) et le bouton « Try again » du détail relance le détourage.
