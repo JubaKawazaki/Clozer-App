@@ -65,8 +65,11 @@ class TagService
      */
     public function tagList($value, ?array $allowed, string $label)
     {
-        if (!is_array($value) || !array_all($value, fn($v) => is_string($v))) {
+        if (!is_array($value)) {
             return "{$label} must be a list";
+        }
+        foreach ($value as $v) {
+            if (!is_string($v)) return "{$label} must be a list";
         }
         $list = array_values(array_unique(array_filter(array_map('strval', $value), fn($v) => trim($v) !== '')));
         if ($allowed) {
