@@ -1,48 +1,157 @@
-import { ensureMigrated, db } from '@/lib/db';
-import { config } from '@/lib/config';
+'use client';
 
-export const dynamic = 'force-dynamic';
+import { motion } from 'framer-motion';
+import { HelpCircle, UserPlus } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { Avatar } from '@/components/Avatar';
+import { NameSheet } from '@/components/NameSheet';
+import { peopleKey, type Person, type PersonId } from '@/lib/api';
+import { useLargeScreen } from '@/lib/device';
+import { spring } from '@/lib/motion';
+import { addPerson } from '@/lib/people';
+import { rememberedPerson, rememberPerson } from '@/lib/person';
+import { useQuery } from '@/lib/query';
 
-export default function StatusPage() {
-  ensureMigrated();
-  const migrations = db.prepare('SELECT name, applied_at FROM schema_migrations ORDER BY name').all() as {
-    name: string;
-    applied_at: string;
-  }[];
-  const tables = db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
-    .pluck()
-    .all() as string[];
+export default function ProfilesPage() {
+  const router = useRouter();
+  const { data: people } = useQuery<Person[]>(peopleKey);
+  const large = useLargeScreen();
+  const [adding, setAdding] = useState(false);
+
+  // Phones skip the picker and go straight to the last person, unless switching.
+  useEffect(() => {
+    if (large || !people) return;
+    if (new URLSearchParams(window.location.search).has('switch')) return;
+    const p = rememberedPerson();
+    if (p && people.some((x) => x.id === p)) router.replace(`/${p}/build`);
+  }, [large, people, router]);
+
+  const pick = (id: PersonId) => {
+    if (!large) rememberPerson(id);
+    router.push(`/${id}/build`);
+  };
+
+  const add = async (name: string) => pick(await addPerson(name));
+
+  if (people && !people.length) return <Welcome onAdd={add} />;
+
+  // Up to three people get a column (or row) each; more share a grid.
+  const many = (people?.length ?? 0) > 3;
 
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <p className="font-serif text-4xl">Clozer</p>
-      <p className="mt-1 text-neutral-500">Étape 1 — socle Next.js + SQLite.</p>
+    <div className="flex h-full flex-col">
+      <div className="h-6 pt-[max(1.5rem,env(safe-area-inset-top))]" />
+      <div
+        className={
+          many
+            ? 'grid min-h-0 flex-1 auto-rows-fr grid-cols-2 gap-y-6 overflow-y-auto px-6 py-8 landscape:grid-cols-4'
+            : 'flex min-h-0 flex-1 flex-col landscape:flex-row'
+        }
+      >
+        {(people ?? []).map((p, i) => (
+          <motion.button
+            key={p.id}
+            onClick={() => pick(p.id)}
+            whileTap={{ scale: 0.97 }}
+            transition={spring.snappy}
+            className={
+              many
+                ? 'flex flex-col items-center justify-center gap-3'
+                : `mx-8 flex flex-1 flex-col items-center justify-center gap-5 landscape:mx-0 landscape:my-12 ${
+                    i > 0 ? 'border-line portrait:border-t landscape:border-l' : ''
+                  }`
+            }
+          >
+            <Avatar person={p} size={many ? (large ? 112 : 80) : large ? 168 : 112} />
+            <span
+              className={`max-w-full truncate px-2 font-serif ${
+                many ? 'text-title' : large ? 'text-hero' : 'text-display'
+              }`}
+            >
+              {p.name}
+            </span>
+          </motion.button>
+        ))}
+      </div>
+      {people && (
+        <div className="flex justify-center gap-2 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          <button
+            onClick={() => setAdding(true)}
+            className="flex min-h-tap items-center gap-2 rounded-full px-4 text-label text-muted active:bg-stage"
+          >
+            <UserPlus size={18} /> Add person
+          </button>
+          <button
+            onClick={() => alert('The tour arrives in a later step.')}
+            className="flex min-h-tap items-center gap-2 rounded-full px-4 text-label text-muted active:bg-stage"
+          >
+            <HelpCircle size={18} /> How it works
+          </button>
+        </div>
+      )}
+      <NameSheet
+        open={adding}
+        title="Add a person"
+        action="Add"
+        onClose={() => setAdding(false)}
+        onSave={add}
+      />
+    </div>
+  );
+}
 
-      <section className="mt-8 rounded-xl border border-neutral-200 bg-white p-5">
-        <h2 className="text-sm font-semibold tracking-wide text-neutral-500 uppercase">Base</h2>
-        <p className="mt-2 font-mono text-sm break-all">{config.dbPath}</p>
-        <p className="mt-3 text-sm text-neutral-600">
-          {tables.length} tables · {migrations.length} migrations appliquées
-        </p>
-      </section>
+/** First run: nobody's here yet. */
+function Welcome({ onAdd }: { onAdd: (name: string) => Promise<void> }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-      <section className="mt-4 rounded-xl border border-neutral-200 bg-white p-5">
-        <h2 className="text-sm font-semibold tracking-wide text-neutral-500 uppercase">Migrations</h2>
-        <ul className="mt-3 space-y-1 font-mono text-sm">
-          {migrations.map((m) => (
-            <li key={m.name} className="flex justify-between gap-4">
-              <span>{m.name}</span>
-              <span className="text-neutral-400">{m.applied_at.slice(0, 10)}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+  const submit = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onAdd(name.trim());
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
 
-      <section className="mt-4 rounded-xl border border-neutral-200 bg-white p-5">
-        <h2 className="text-sm font-semibold tracking-wide text-neutral-500 uppercase">Tables</h2>
-        <p className="mt-3 font-mono text-sm text-neutral-600">{tables.join(' · ')}</p>
-      </section>
-    </main>
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+      <h1 className="font-serif text-display">Clozer</h1>
+      <p className="max-w-sm text-body text-muted">
+        Photograph your clothes, build outfits, and get a pick for each day based on the weather. Start with
+        your name; you can add everyone else in your household afterwards.
+      </p>
+      <form
+        className="mt-4 flex w-full max-w-sm flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={40}
+          placeholder="Your name"
+          aria-label="Your name"
+          autoComplete="given-name"
+          className="min-h-tap rounded-md bg-stage px-4 text-center text-body outline-none placeholder:text-muted"
+        />
+        {error && <p className="text-label text-danger">{error}</p>}
+        <button
+          type="submit"
+          disabled={!name.trim() || busy}
+          className="min-h-tap rounded-full bg-ink px-6 text-label font-medium text-on-ink transition-opacity active:opacity-80 disabled:opacity-40"
+        >
+          {busy ? 'Setting up…' : 'Get started'}
+        </button>
+      </form>
+    </div>
   );
 }

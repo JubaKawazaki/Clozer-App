@@ -1,8 +1,77 @@
 @import 'tailwindcss';
 
-@theme {
+/*
+ * Clozer design tokens. Everything in the UI draws from this file.
+ *
+ * Colour: six roles, cool and quiet so the clothes carry the colour.
+ *   paper   page background
+ *   stage   the soft surface clothes sit on
+ *   ink     primary text, primary buttons
+ *   muted   secondary text, idle icons
+ *   line    hairlines and dividers
+ *   accent  the one signal colour: locks, "today's pick", focus
+ *   (danger is reserved for destructive actions only)
+ */
+
+:root {
+  --paper: #f2f3f1;
+  --stage: #e6e8e5;
+  --ink: #191b1a;
+  --muted: #6a706c;
+  --line: rgb(25 27 26 / 0.1);
+  --accent: #34506b;
+  --danger: #a8473b;
+  --on-ink: #f2f3f1;
+  --shadow-cutout: rgb(25 27 26 / 0.14);
+  --tap: 48px;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #111312;
+  --stage: #1b1e1d;
+  --ink: #eceeeb;
+  --muted: #8c938f;
+  --line: rgb(236 238 235 / 0.1);
+  --accent: #a9c1d9;
+  --danger: #e58b80;
+  --on-ink: #111312;
+  --shadow-cutout: rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-stage: var(--stage);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-on-ink: var(--on-ink);
+
   --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+
+  /* Type scale: [size, line-height] */
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.1rem;
+  --text-label: 0.9375rem;
+  --text-label--line-height: 1.25rem;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.5rem;
+  --text-title: 2rem;
+  --text-title--line-height: 2.25rem;
+  --text-display: 3.5rem;
+  --text-display--line-height: 3.75rem;
+  --text-hero: 5.5rem;
+  --text-hero--line-height: 5.5rem;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+
+  --spacing-tap: var(--tap);
 }
 
 html,
@@ -11,5 +80,49 @@ body {
 }
 
 body {
-  @apply bg-neutral-50 text-neutral-900 antialiased;
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  touch-action: manipulation;
 }
+
+button {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Cutouts rest on the stage with a soft contact shadow rather than a box shadow. */
+@utility cutout {
+  object-fit: contain;
+  filter: drop-shadow(0 10px 14px var(--shadow-cutout));
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Keep in sync with railQuery in lib/device.ts */
+@custom-variant rail (@media (orientation: landscape) and (min-height: 600px));
